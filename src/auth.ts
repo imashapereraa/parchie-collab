@@ -5,26 +5,24 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export interface SessionRow {
   id: string;
-  isExpired: boolean;
+  expiresAt: Date;
   isLocked: boolean;
   passwordHash: string | null;
 }
 
-export async function resolveSession(id: string): Promise<SessionRow | null> {
-  if (!UUID_RE.test(id)) return null;
+export async function resolveSession(idOrSlug: string): Promise<SessionRow | null> {
+  const isUuid = UUID_RE.test(idOrSlug);
+  const sql = isUuid
+    ? 'SELECT id, expires_at, is_locked, password_hash FROM sessions WHERE id = $1'
+    : 'SELECT id, expires_at, is_locked, password_hash FROM sessions WHERE slug = $1';
 
-  const { rows } = await pool.query(
-    `SELECT id, is_locked, password_hash,
-            (last_active_at + ttl_days * interval '1 day' < now()) AS is_expired
-     FROM sessions WHERE id = $1`,
-    [id],
-  );
+  const { rows } = await pool.query(sql, [idOrSlug]);
   if (rows.length === 0) return null;
 
   const r = rows[0];
   return {
     id: r.id,
-    isExpired: r.is_expired,
+    expiresAt: r.expires_at,
     isLocked: r.is_locked,
     passwordHash: r.password_hash,
   };
@@ -38,7 +36,7 @@ export async function authenticate(
   if (!session) {
     throw new Error(`Session not found: ${documentName}`);
   }
-  if (session.isExpired) {
+  if (session.expiresAt.getTime() < Date.now()) {
     throw new Error(`Session expired: ${documentName}`);
   }
   if (session.passwordHash) {
