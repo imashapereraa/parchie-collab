@@ -12,7 +12,7 @@ Server.configure({
   // onAuthenticate is called after the client sends its AUTH frame.
   // @hocuspocus/provider always sends AUTH before SYNC, so this hook runs
   // before setUpNewConnection — meaning the returned context lands on the
-  // Connection object that all subsequent hooks (onStoreDocument, etc.) receive.
+  // connection object that all subsequent hooks (onStoreDocument, etc.) receive.
   async onAuthenticate(data) {
     const { documentName, token } = data;
     const result = await authenticate(documentName, token || undefined);
@@ -21,6 +21,7 @@ Server.configure({
 
   async onLoadDocument(data) {
     const ctx = data.context as { sessionId: string };
+    console.log(`[onLoadDocument] sessionId=${ctx.sessionId} doc=${data.documentName}`);
     const blob = await loadDocument(ctx.sessionId);
     if (blob) {
       await applyLoadedState(data.document, blob);
@@ -29,7 +30,16 @@ Server.configure({
 
   async onStoreDocument(data) {
     const ctx = data.context as { sessionId: string };
+    console.log(`[onStoreDocument] sessionId=${ctx.sessionId} doc=${data.documentName}`);
     await storeDocument(ctx.sessionId, data.document);
+  },
+
+  async onConnect(data) {
+    console.log(`[onConnect] doc=${data.documentName}`);
+  },
+
+  async onDisconnect(data) {
+    console.log(`[onDisconnect] doc=${data.documentName} remaining=${data.clientsCount}`);
   },
 
   async beforeHandleMessage(data) {

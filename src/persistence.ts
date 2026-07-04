@@ -16,8 +16,8 @@ export async function applyLoadedState(doc: Y.Doc, blob: Uint8Array): Promise<vo
   try {
     Y.applyUpdate(doc, blob);
   } catch (err) {
-    // Legacy encrypted blobs from the previous architecture will not decode.
-    // Treat as empty document; next save overwrites the column.
+    // legacy encrypted blobs from the previous architecture will not decode.
+    // treat as empty document; next save overwrites the column.
     console.warn('Failed to apply persisted state, starting fresh:', (err as Error).message);
   }
 }
